@@ -683,6 +683,40 @@ textarea:focus {
   gap: 0.75rem;
 }
 
+input[type="file"] {
+  width: 100%;
+  font: inherit;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button,
+input[type="file"]::-webkit-file-upload-button {
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #fff;
+  background: var(--indigo);
+  border: 1.5px solid var(--indigo);
+  border-radius: 10px;
+  padding: 0.55rem 0.95rem;
+  margin-right: 0.8rem;
+  cursor: pointer;
+  transition: background 0.16s ease, transform 0.08s ease;
+}
+
+input[type="file"]::file-selector-button:hover,
+input[type="file"]::-webkit-file-upload-button:hover {
+  background: var(--indigo-hover);
+}
+
+input[type="file"]:focus-visible {
+  outline: 3px solid rgba(8, 59, 22, 0.28);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
 .upload-preview {
   display: none;
   align-items: center;
