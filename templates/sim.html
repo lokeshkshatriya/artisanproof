@@ -319,7 +319,7 @@
           </div>
           <div class="btn-row">
             <a id="qr-open-${escapeHtml(p.tag_id)}" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener">Open in browser</a>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copyQrUrl('${escapeHtml(p.tag_id)}')">Copy URL</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyQrUrl('${escapeHtml(p.tag_id)}', this)">Copy URL</button>
           </div>
         </div>
 
@@ -417,12 +417,19 @@
     }
   }
 
-  async function copyQrUrl(tagId) {
+  async function copyQrUrl(tagId, btn) {
     const c = getCarousel(tagId);
     const slide = c.slides[c.index];
     if (!slide) return;
     try {
       await navigator.clipboard.writeText(slide.url);
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => {
+          btn.textContent = orig;
+        }, 1200);
+      }
     } catch {}
   }
 

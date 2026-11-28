@@ -12,6 +12,11 @@
 
   <div id="passport-area" style="display: none;"></div>
   <div id="history-area" style="display: none;"></div>
+  <div id="verify-actions" class="btn-row" style="display: none; justify-content: center; margin-top: 0.75rem;">
+    <a href="/sim" class="btn btn-primary btn-sm">Open Tag Simulator</a>
+    <a href="/log" class="btn btn-secondary btn-sm">View Scan Log</a>
+    <a href="/how-it-works" class="btn btn-secondary btn-sm">How It Works</a>
+  </div>
 </div>
 {% endblock %}
 
@@ -173,6 +178,8 @@
         }
       } catch (_) {}
     }
+
+    document.getElementById("verify-actions").style.display = "flex";
   }
 
   runVerification().catch((err) => {

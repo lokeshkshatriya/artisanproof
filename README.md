@@ -1,6 +1,21 @@
 # ArtisanProof
 
+**Live Demo:** [https://artisanproof.onrender.com/](https://artisanproof.onrender.com/)
+
 A working prototype for authenticating handmade artisan products using a simulated cryptographic NFC tag (**NTAG 424 DNA** style rolling counter + HMAC-SHA256 signature). Physical NFC taps are simulated via QR codes while all key derivation, verification, replay protection, and audit logging run live on the server.
+
+## Pages & Features
+
+- **`/` (Home):** Showcase of the 3-step authentication flow, live sample verification card, and attacks prevented.
+- **`/how-it-works`:** Plain-language guide to the rolling-counter NFC architecture with an interactive mini-demo.
+- **`/sim` (Tag Simulator):**
+  - Lists registered crafts (protecting the 3 seeded default crafts while allowing removal of custom-registered products).
+  - Generates real scannable QR codes (`qrcode.js`) in a **carousel** that automatically advances to the next rolling counter when a QR is scanned (`Auto-advance QR on scan` + manual `Sync` button).
+  - Attack simulation buttons: **Replay old code** (jumps the carousel back to an already-verified slide) and **Tamper code** (renders a modified-signature test QR outside the carousel).
+- **`/register`:** Single-column registration form with live photo preview that provisions a new product passport and virtual tag.
+- **`/v` (Verify):** Mobile-first verification result banner (`GENUINE`, amber `GENUINE` counter-jump warning, `REPLAY`, or dark-red `INVALID`) with the product passport and scan timeline.
+- **`/log` (Scan Audit Log):** Filterable table (`All`, `GENUINE`, `REPLAY`, `INVALID`, `Flagged`) highlighting replays, invalids, and counter jumps.
+- **`/health`:** JSON health check (`{"status": "ok"}`).
 
 ## Stack
 
@@ -28,17 +43,17 @@ A working prototype for authenticating handmade artisan products using a simulat
    python seed.py
    ```
 
-## Run (One Command)
+## Run Locally (One Command)
 
 ```bash
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 Then open [http://localhost:8000](http://localhost:8000) in your browser.
 
-## Testing With a Phone
+## Testing With a Phone Locally
 
-Because QR codes embed `BASE_URL/v?t=...&c=...&s=...`, `BASE_URL` in `.env` must be an **absolute URL reachable by your phone**.
+Because QR codes embed `BASE_URL/v?t=...&c=...&s=...`, `BASE_URL` in `.env` must be an **absolute URL reachable by your phone** (or use the live site at [https://artisanproof.onrender.com/](https://artisanproof.onrender.com/)).
 
 ### Option A: Same Wi-Fi / LAN IP
 1. Find your computer's local IP address (e.g., `ipconfig` on Windows -> `192.168.1.42`).
@@ -55,12 +70,12 @@ Because QR codes embed `BASE_URL/v?t=...&c=...&s=...`, `BASE_URL` in `.env` must
 
 ## Demo Script (Tap -> Scan -> Replay -> Tamper -> Counter Jump)
 
-1. **Register (optional):** Visit `/register`, add a new craft product, and submit to mint a virtual tag. (Or use the 3 seeded crafts from `python seed.py`.)
-2. **Tap:** Open `/sim` and click **Tap tag** on a product. The chip counter increments (e.g., `c=1`) and a fresh QR code appears.
-3. **Scan (GENUINE):** Scan the QR with your phone (or click **Open in browser**). `/v` displays a **green `GENUINE`** badge, the product passport, and the scan timeline.
-4. **Replay (REPLAY):** Scan the **exact same QR code** again (or click **Replay old code** in `/sim` and scan it). `/v` displays a **red `REPLAY`** warning because `c <= last_verified_counter`.
-5. **Tamper (INVALID):** Click **Tamper code** in `/sim` and scan the QR. `/v` displays a **red `INVALID`** error because the modified signature fails `hmac.compare_digest`.
-6. **Counter Jump (Amber GENUINE):** Click **Tap tag** 7 times in `/sim` without scanning the intermediate QR codes, then scan only the 7th QR. `/v` returns **amber `GENUINE`** with the `"large counter jump"` warning (`7 > JUMP_THRESHOLD=5`).
+1. **Register (optional):** Visit `/register`, add a new craft product with an optional photo, and submit to mint a virtual tag. (Or use the 3 default crafts seeded by `python seed.py`.)
+2. **Tap:** Open `/sim` and click **Tap tag** on a product (fresh tags auto-mint `c=1`). A scannable QR code appears in the carousel.
+3. **Scan (`GENUINE`):** Scan the QR with your phone (or click **Open in browser**). `/v` displays a **green `GENUINE`** banner, the product passport, and the scan timeline. Back on `/sim`, the carousel automatically advances to `c=2`.
+4. **Replay (`REPLAY`):** Click **Replay old code** (or use `‹` in the carousel to go back to `c=1`) and scan it again. `/v` displays a **red `REPLAY`** warning because `c <= last_verified_counter`.
+5. **Tamper (`INVALID`):** Click **Tamper code** in `/sim` and scan the test QR. `/v` displays a **dark-red `INVALID`** error because the modified signature fails `hmac.compare_digest`.
+6. **Counter Jump (Amber `GENUINE`):** Click **Tap tag** 7 times in `/sim` without scanning the intermediate QR codes, then scan only the 7th QR. `/v` returns **amber `GENUINE`** with the `"large counter jump"` warning (`7 > JUMP_THRESHOLD=5`).
 7. **Audit Log:** Visit `/log` and filter by `GENUINE`, `REPLAY`, `INVALID`, or `Flagged` to inspect every recorded attempt.
 
 ## Running Unit & API Tests
@@ -69,28 +84,16 @@ Because QR codes embed `BASE_URL/v?t=...&c=...&s=...`, `BASE_URL` in `.env` must
 python -m pytest -v
 ```
 
-## Free Cloud Deployment (Hackathon Demo)
+## Cloud Deployment
 
-### Option 1: Render (Free `https://<your-app>.onrender.com`, no credit card)
-1. Initialize a Git repo in this folder and push to GitHub (`.gitignore` excludes `.env` and local DB files):
-   ```bash
-   git init
-   git add .
-   git commit -m "ArtisanProof hackathon prototype"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/<your-repo>.git
-   git push -u origin main
-   ```
-2. On [render.com](https://render.com), click **New + -> Blueprint** (uses `render.yaml`) or **Web Service** connected to your repo:
-   - **Build Command:** `python -m pip install -r requirements.txt`
+### Render (`https://artisanproof.onrender.com/`)
+1. Push to GitHub (`.gitignore` excludes `.env` and local DB files).
+2. On [render.com](https://render.com), deploy via **Blueprint** (`render.yaml`) or **Web Service** (`Dockerfile` or Python 3 runtime):
+   - **Build Command (Python runtime):** `python -m pip install -r requirements.txt`
    - **Start Command:** `python seed.py && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Render automatically provides `RENDER_EXTERNAL_URL` (used as `BASE_URL` fallback) and generates `MASTER_KEY` via `render.yaml`.
-   - *(Tip: Open the URL 1–2 minutes before your pitch so Render's free instance is warm.)*
+   - **Environment Variables:** `MASTER_KEY` (generated secret) and `JUMP_THRESHOLD=5`. Leave `BASE_URL` unset so `config.py` uses Render's `RENDER_EXTERNAL_URL` automatically.
+   - *(Tip: Ping `/health` 1 minute before presenting so Render's free instance is warm.)*
 
-### Option 2: Hugging Face Spaces (Docker, always-on free `https://...hf.space`)
-1. Create a new **Space** on Hugging Face with SDK **Docker**.
-2. Push this repo (includes `Dockerfile`).
-3. In Space **Settings -> Variables and secrets**, set:
-   - `MASTER_KEY` (secret, random 64-char hex)
-   - `BASE_URL` = `https://<your-username>-<your-space>.hf.space`
-   - `PORT` = `7860` (or set `EXPOSE 7860` / Spaces default port `7860`)
+### Hugging Face Spaces (Docker)
+1. Create a new **Space** with SDK **Docker** and push this repo (includes `Dockerfile`).
+2. In Space **Settings -> Variables and secrets**, set `MASTER_KEY`, `BASE_URL=https://<your-username>-<your-space>.hf.space`, and `PORT=7860`.

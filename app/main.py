@@ -98,6 +98,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     async def service_worker() -> FileResponse:
         return FileResponse(static_dir / "sw.js", media_type="application/javascript")
 
+    @application.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
     # -------------------- Product APIs --------------------
 
     @application.post("/api/products", status_code=201)

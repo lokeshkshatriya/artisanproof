@@ -102,6 +102,9 @@ def test_pages_render(client: TestClient) -> None:
     for path in ["/", "/how-it-works", "/register", "/sim", "/v", "/log", "/sw.js"]:
         resp = client.get(path)
         assert resp.status_code == 200, f"{path} returned {resp.status_code}"
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
 
 
 def test_delete_custom_product_allowed_but_default_protected(client: TestClient) -> None:
