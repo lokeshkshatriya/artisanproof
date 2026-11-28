@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#083b16">
+  <title>{% block title %}ArtisanProof{% endblock %}</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% if active_nav == 'home' %}page-home{% endif %}">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark-orange" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </span>
+        <span>ArtisanProof</span>
+      </a>
+
+      <button
+        id="nav-toggle"
+        class="nav-toggle"
+        type="button"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="main-nav"
+      >
+        <svg id="nav-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+        <svg id="nav-icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+
+      <nav id="main-nav" class="nav" aria-label="Main navigation">
+        <a href="/" class="{% if active_nav == 'home' %}active{% endif %}">Home</a>
+        <a href="/how-it-works" class="{% if active_nav == 'how_it_works' %}active{% endif %}">How It Works</a>
+        <a href="/sim" class="{% if active_nav == 'sim' %}active{% endif %}">Simulator</a>
+        <a href="/register" class="{% if active_nav == 'register' %}active{% endif %}">Register</a>
+        <a href="/log" class="{% if active_nav == 'log' %}active{% endif %}">Scan Log</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="/log" class="nav-icon-btn" title="Scan Audit Log" aria-label="Scan Audit Log">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </a>
+        <a href="/sim" class="nav-pill-btn">
+          <span class="nav-star" aria-hidden="true">&#9733;</span>
+          <span>Live Demo</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="{% if active_nav == 'home' %}container-home{% else %}container{% endif %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span><strong>ArtisanProof</strong> &middot; Cryptographic craft authentication</span>
+      <span>Server-side HMAC-SHA256 &amp; rolling-counter replay protection</span>
+    </div>
+  </footer>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    (function () {
+      const toggle = document.getElementById("nav-toggle");
+      const nav = document.getElementById("main-nav");
+      const iconOpen = document.getElementById("nav-icon-open");
+      const iconClose = document.getElementById("nav-icon-close");
+      if (!toggle || !nav) return;
+
+      function setOpen(open) {
+        nav.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        iconOpen.style.display = open ? "none" : "block";
+        iconClose.style.display = open ? "block" : "none";
+      }
+
+      toggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setOpen(!nav.classList.contains("is-open"));
+      });
+
+      nav.querySelectorAll("a").forEach((link) => {
+        link.addEventListener("click", () => setOpen(false));
+      });
+
+      document.addEventListener("click", (e) => {
+        if (nav.classList.contains("is-open") && !nav.contains(e.target) && e.target !== toggle) {
+          setOpen(false);
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") setOpen(false);
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

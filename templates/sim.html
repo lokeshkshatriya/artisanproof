@@ -1,0 +1,509 @@
+{% extends "base.html" %}
+{% block title %}Tag Simulator — ArtisanProof{% endblock %}
+
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.35rem;">
+  <h1 style="margin: 0;">No NFC to test? No worries &mdash; try the simulation.</h1>
+  <span class="badge badge-terracotta">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12a10 10 0 0 1 10-10"/><path d="M7 12a5 5 0 0 1 5-5"/><circle cx="12" cy="12" r="2"/></svg>
+    Simulated NFC tag
+  </span>
+</div>
+<div class="banner banner-orange" style="justify-content: flex-start;">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+  <span><strong>Simulated tag:</strong> In production an NTAG 424 DNA chip computes the rolling counter and signature inside silicon.</span>
+</div>
+
+<div class="banner banner-info">
+  <div>
+    <span>QR Target Base URL: <strong class="mono">{{ base_url }}</strong></span>
+    <div id="sync-status" style="font-size: 0.8rem; opacity: 0.85; margin-top: 0.15rem;">
+      Live sync active
+    </div>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem;">
+    <label class="toggle-label">
+      <input id="auto-advance-toggle" type="checkbox" checked>
+      Auto-advance QR on scan
+    </label>
+    <button id="refresh-btn" type="button" class="btn btn-secondary btn-sm">Sync</button>
+  </div>
+</div>
+
+<div id="sim-list" class="grid">
+  <div class="card empty-state">
+    <div class="spinner"></div>
+    Loading registered products...
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const simList = document.getElementById("sim-list");
+  const refreshBtn = document.getElementById("refresh-btn");
+  const syncStatus = document.getElementById("sync-status");
+  const autoAdvanceToggle = document.getElementById("auto-advance-toggle");
+
+  const STORAGE_KEY = "artisanproof_qr_carousels_v1";
+  const carousels = loadSavedCarousels();
+  const productState = {};
+  const inFlightAutoTap = {};
+  let renderedTagOrder = "";
+
+  function loadSavedCarousels() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      for (const tagId of Object.keys(parsed)) {
+        const entry = parsed[tagId];
+        if (!entry || !Array.isArray(entry.slides)) {
+          delete parsed[tagId];
+          continue;
+        }
+        entry.slides = entry.slides.filter((s) => s.mode === "tap");
+        if (entry.index >= entry.slides.length) {
+          entry.index = entry.slides.length - 1;
+        }
+      }
+      return parsed;
+    } catch {
+      return {};
+    }
+  }
+
+  function saveCarousels() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(carousels));
+    } catch {}
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str ?? "";
+    return div.innerHTML;
+  }
+
+  function getCarousel(tagId) {
+    if (!carousels[tagId]) {
+      carousels[tagId] = { slides: [], index: -1 };
+    }
+    return carousels[tagId];
+  }
+
+  function getLatestTapCounter(tagId) {
+    const c = getCarousel(tagId);
+    let maxTap = 0;
+    for (const s of c.slides) {
+      if (s.counter > maxTap) {
+        maxTap = s.counter;
+      }
+    }
+    return maxTap;
+  }
+
+  function addTapSlide(tagId, payload) {
+    const c = getCarousel(tagId);
+    const existingIdx = c.slides.findIndex((s) => s.counter === payload.counter);
+    if (existingIdx !== -1) {
+      c.index = existingIdx;
+    } else {
+      c.slides.push({
+        mode: "tap",
+        counter: payload.counter,
+        url: payload.url,
+      });
+      if (c.slides.length > 20) {
+        c.slides = c.slides.slice(-20);
+      }
+      c.index = c.slides.length - 1;
+    }
+    saveCarousels();
+    renderCarousel(tagId);
+  }
+
+  function stepCarousel(tagId, delta) {
+    const c = getCarousel(tagId);
+    if (!c.slides.length) return;
+    const next = Math.max(0, Math.min(c.slides.length - 1, c.index + delta));
+    if (next !== c.index) {
+      c.index = next;
+      saveCarousels();
+      renderCarousel(tagId);
+    }
+  }
+
+  function jumpCarousel(tagId, idx) {
+    const c = getCarousel(tagId);
+    if (idx >= 0 && idx < c.slides.length) {
+      c.index = idx;
+      saveCarousels();
+      renderCarousel(tagId);
+    }
+  }
+
+  function renderQrInto(box, url) {
+    if (box.dataset.qrUrl === url) return;
+    box.innerHTML = "";
+    box.dataset.qrUrl = url;
+    if (typeof QRCode !== "undefined") {
+      new QRCode(box, {
+        text: url,
+        width: 220,
+        height: 220,
+        correctLevel: QRCode.CorrectLevel.M,
+      });
+    } else {
+      box.textContent = "QR library failed to load; use the URL below.";
+    }
+  }
+
+  function renderCarousel(tagId) {
+    const panel = document.getElementById(`qr-panel-${tagId}`);
+    if (!panel) return;
+
+    const c = getCarousel(tagId);
+    if (!c.slides.length) {
+      panel.style.display = "none";
+      return;
+    }
+    if (c.index < 0 || c.index >= c.slides.length) {
+      c.index = c.slides.length - 1;
+    }
+
+    const slide = c.slides[c.index];
+    const lastVerified = productState[tagId]?.last_verified_counter ?? 0;
+    const isVerifiedTap = slide.counter <= lastVerified;
+
+    panel.style.display = "flex";
+
+    const label = document.getElementById(`qr-label-${tagId}`);
+    const pos = document.getElementById(`qr-pos-${tagId}`);
+    const box = document.getElementById(`qr-box-${tagId}`);
+    const link = document.getElementById(`qr-link-${tagId}`);
+    const openBtn = document.getElementById(`qr-open-${tagId}`);
+    const prevBtn = document.getElementById(`qr-prev-${tagId}`);
+    const nextBtn = document.getElementById(`qr-next-${tagId}`);
+    const dotsEl = document.getElementById(`qr-dots-${tagId}`);
+
+    if (isVerifiedTap) {
+      label.innerHTML = `<span class="badge badge-amber">Old Code (c=${slide.counter}) &middot; Rescan triggers REPLAY</span>`;
+    } else {
+      label.innerHTML = `<span class="badge badge-green">Active Fresh QR (c=${slide.counter})</span>`;
+    }
+
+    pos.textContent = `Slide ${c.index + 1} of ${c.slides.length}`;
+    prevBtn.disabled = c.index <= 0;
+    nextBtn.disabled = c.index >= c.slides.length - 1;
+
+    renderQrInto(box, slide.url);
+
+    link.href = slide.url;
+    link.textContent = slide.url;
+    openBtn.href = slide.url;
+
+    dotsEl.innerHTML = c.slides.map((s, idx) => {
+      const activeClass = idx === c.index ? "active" : "";
+      const verifiedClass = s.counter <= lastVerified ? "dot-verified" : "";
+      return `<button type="button" class="carousel-dot ${activeClass} ${verifiedClass}" onclick="jumpCarousel('${escapeHtml(tagId)}', ${idx})">c${s.counter}</button>`;
+    }).join("");
+  }
+
+  function showStandaloneTestQr(tagId, data) {
+    const panel = document.getElementById(`test-panel-${tagId}`);
+    const label = document.getElementById(`test-label-${tagId}`);
+    const box = document.getElementById(`test-box-${tagId}`);
+    const link = document.getElementById(`test-link-${tagId}`);
+    const openBtn = document.getElementById(`test-open-${tagId}`);
+    if (!panel) return;
+
+    panel.style.display = "flex";
+    if (data.mode === "tamper") {
+      label.innerHTML = `<span class="badge badge-dark-red">Attack Sim: Tampered Signature (c=${data.counter})</span>`;
+    } else {
+      label.innerHTML = `<span class="badge badge-red">Attack Sim: Replay Old Code (c=${data.counter})</span>`;
+    }
+
+    renderQrInto(box, data.url);
+    link.href = data.url;
+    link.textContent = data.url;
+    openBtn.href = data.url;
+  }
+
+  function closeStandaloneTestQr(tagId) {
+    const panel = document.getElementById(`test-panel-${tagId}`);
+    if (panel) panel.style.display = "none";
+  }
+
+  function renderProductSkeletons(products) {
+    if (!products.length) {
+      renderedTagOrder = "";
+      simList.innerHTML = `
+        <div class="card empty-state">
+          <h2>No products registered yet</h2>
+          <p class="subtitle">Register an artisan product first or run <code>python seed.py</code> to load sample crafts.</p>
+          <a href="/register" class="btn btn-primary">Register a Product</a>
+        </div>`;
+      return;
+    }
+
+    simList.innerHTML = products.map((p) => {
+      const thumb = p.photo_path
+        ? `<img class="sim-thumb" src="${escapeHtml(p.photo_path)}" alt="${escapeHtml(p.name)}">`
+        : `<div class="sim-thumb-placeholder" aria-hidden="true">
+             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+           </div>`;
+
+      return `
+      <article class="card" data-tag="${escapeHtml(p.tag_id)}">
+        <div class="sim-card-head">
+          ${thumb}
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem;">
+              <h2 style="margin: 0;">${escapeHtml(p.name)}</h2>
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <span class="badge badge-indigo mono">${escapeHtml(p.tag_id)}</span>
+                ${p.is_default
+                  ? `<span class="badge badge-neutral">Default</span>`
+                  : `<button type="button" class="btn btn-danger-outline btn-sm" onclick="removeProduct(${p.id}, '${escapeHtml(p.tag_id)}')">Remove</button>`}
+              </div>
+            </div>
+            <div style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.2rem;">
+              ${escapeHtml(p.craft)} &middot; by ${escapeHtml(p.artisan)}
+            </div>
+          </div>
+        </div>
+
+        <div class="counter-pills">
+          <span class="counter-pill">Chip Counter: <strong class="mono" id="sim-ctr-${escapeHtml(p.tag_id)}">${p.sim_counter}</strong></span>
+          <span class="counter-pill">Last Verified: <strong class="mono" id="ver-ctr-${escapeHtml(p.tag_id)}">${p.last_verified_counter}</strong></span>
+          <span class="counter-pill">UID: <span class="mono">${escapeHtml(p.uid)}</span></span>
+        </div>
+
+        <div class="sim-actions">
+          <button type="button" class="btn btn-primary" onclick="triggerSim('${escapeHtml(p.tag_id)}', 'tap')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12a10 10 0 0 1 10-10"/><path d="M7 12a5 5 0 0 1 5-5"/><circle cx="12" cy="12" r="2"/></svg>
+            Tap tag
+          </button>
+
+          <div class="attack-group">
+            <span class="attack-label">Attack sims</span>
+            <button type="button" class="btn btn-danger-outline btn-sm" onclick="handleReplayClick('${escapeHtml(p.tag_id)}')">
+              Replay old code
+            </button>
+            <button type="button" class="btn btn-danger-outline btn-sm" onclick="triggerSim('${escapeHtml(p.tag_id)}', 'tamper')">
+              Tamper code
+            </button>
+          </div>
+        </div>
+
+        <div id="qr-panel-${escapeHtml(p.tag_id)}" class="qr-panel" style="display: none;">
+          <div class="carousel-header">
+            <div id="qr-label-${escapeHtml(p.tag_id)}" style="font-weight: 700;"></div>
+            <span id="qr-pos-${escapeHtml(p.tag_id)}" style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;"></span>
+          </div>
+
+          <div class="carousel-stage">
+            <button id="qr-prev-${escapeHtml(p.tag_id)}" type="button" class="carousel-nav" aria-label="Previous QR" onclick="stepCarousel('${escapeHtml(p.tag_id)}', -1)">&lsaquo;</button>
+            <div id="qr-box-${escapeHtml(p.tag_id)}" class="qr-box"></div>
+            <button id="qr-next-${escapeHtml(p.tag_id)}" type="button" class="carousel-nav" aria-label="Next QR" onclick="stepCarousel('${escapeHtml(p.tag_id)}', 1)">&rsaquo;</button>
+          </div>
+
+          <div id="qr-dots-${escapeHtml(p.tag_id)}" class="carousel-dots"></div>
+
+          <div class="url-box">
+            <a id="qr-link-${escapeHtml(p.tag_id)}" href="#" target="_blank" rel="noopener"></a>
+          </div>
+          <div class="btn-row">
+            <a id="qr-open-${escapeHtml(p.tag_id)}" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener">Open in browser</a>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copyQrUrl('${escapeHtml(p.tag_id)}')">Copy URL</button>
+          </div>
+        </div>
+
+        <div id="test-panel-${escapeHtml(p.tag_id)}" class="qr-panel" style="display: none; border-color: #fca5a5; background: #fff7f7;">
+          <div class="carousel-header">
+            <div id="test-label-${escapeHtml(p.tag_id)}" style="font-weight: 700;"></div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeStandaloneTestQr('${escapeHtml(p.tag_id)}')">Close</button>
+          </div>
+          <div id="test-box-${escapeHtml(p.tag_id)}" class="qr-box"></div>
+          <div class="url-box">
+            <a id="test-link-${escapeHtml(p.tag_id)}" href="#" target="_blank" rel="noopener"></a>
+          </div>
+          <div class="btn-row">
+            <a id="test-open-${escapeHtml(p.tag_id)}" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener">Open in browser</a>
+          </div>
+        </div>
+      </article>
+      `;
+    }).join("");
+
+    renderedTagOrder = products.map((p) => p.tag_id).join(",");
+  }
+
+  async function handleReplayClick(tagId) {
+    const c = getCarousel(tagId);
+    const lastVerified = productState[tagId]?.last_verified_counter ?? 0;
+
+    const oldIndices = c.slides
+      .map((s, idx) => (s.counter <= lastVerified ? idx : -1))
+      .filter((idx) => idx !== -1);
+
+    if (oldIndices.length > 0) {
+      const currentPosInOld = oldIndices.indexOf(c.index);
+      if (currentPosInOld > 0) {
+        c.index = oldIndices[currentPosInOld - 1];
+      } else {
+        c.index = oldIndices[oldIndices.length - 1];
+      }
+      saveCarousels();
+      renderCarousel(tagId);
+      return;
+    }
+
+    const data = await triggerSim(tagId, "replay");
+    if (data) {
+      showStandaloneTestQr(tagId, data);
+    }
+  }
+
+  async function triggerSim(tagId, action, { silent = false } = {}) {
+    try {
+      const resp = await fetch(`/api/sim/${encodeURIComponent(tagId)}/${action}`, {
+        method: "POST",
+        cache: "no-store",
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        if (!silent) alert(data.detail || "Simulator action failed.");
+        return null;
+      }
+      if (action === "tap") {
+        if (productState[tagId]) {
+          productState[tagId].sim_counter = data.counter;
+        }
+        const ctrEl = document.getElementById(`sim-ctr-${tagId}`);
+        if (ctrEl) ctrEl.textContent = data.counter;
+        addTapSlide(tagId, data);
+      } else if (action === "tamper") {
+        showStandaloneTestQr(tagId, data);
+      }
+      return data;
+    } catch (err) {
+      if (!silent) alert("Network error: " + err.message);
+      return null;
+    }
+  }
+
+  async function maybeAutoAdvance(p) {
+    if (!autoAdvanceToggle.checked) return;
+    if (inFlightAutoTap[p.tag_id]) return;
+
+    const c = getCarousel(p.tag_id);
+    const latestTap = getLatestTapCounter(p.tag_id);
+
+    const needsInitialTap = p.sim_counter === 0 && c.slides.length === 0;
+    const wasActiveQrScanned = latestTap > 0 && p.last_verified_counter >= latestTap;
+
+    if (needsInitialTap || wasActiveQrScanned) {
+      inFlightAutoTap[p.tag_id] = true;
+      try {
+        await triggerSim(p.tag_id, "tap", { silent: true });
+      } finally {
+        inFlightAutoTap[p.tag_id] = false;
+      }
+    }
+  }
+
+  async function copyQrUrl(tagId) {
+    const c = getCarousel(tagId);
+    const slide = c.slides[c.index];
+    if (!slide) return;
+    try {
+      await navigator.clipboard.writeText(slide.url);
+    } catch {}
+  }
+
+  async function removeProduct(productId, tagId) {
+    const productName = productState[tagId]?.name || tagId;
+    if (!confirm(`Remove "${productName}" and its virtual tag?`)) return;
+    try {
+      const resp = await fetch(`/api/products/${encodeURIComponent(productId)}`, {
+        method: "DELETE",
+        cache: "no-store",
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        alert(data.detail || "Could not remove product.");
+        return;
+      }
+      delete carousels[tagId];
+      delete productState[tagId];
+      saveCarousels();
+      renderedTagOrder = "";
+      await syncProducts();
+    } catch (err) {
+      alert("Network error: " + err.message);
+    }
+  }
+
+  async function syncProducts({ manual = false } = {}) {
+    if (manual) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = "Syncing...";
+    }
+
+    try {
+      const resp = await fetch(`/api/products?_=${Date.now()}`, { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const products = await resp.json();
+
+      const nextOrder = products.map((p) => p.tag_id).join(",");
+      if (!renderedTagOrder || nextOrder !== renderedTagOrder) {
+        renderProductSkeletons(products);
+      }
+
+      for (const p of products) {
+        productState[p.tag_id] = p;
+        const simEl = document.getElementById(`sim-ctr-${p.tag_id}`);
+        const verEl = document.getElementById(`ver-ctr-${p.tag_id}`);
+        if (simEl) simEl.textContent = p.sim_counter;
+        if (verEl) verEl.textContent = p.last_verified_counter;
+
+        renderCarousel(p.tag_id);
+        await maybeAutoAdvance(p);
+      }
+
+      const nowStr = new Date().toLocaleTimeString();
+      syncStatus.textContent = `Last synced at ${nowStr}`;
+      if (manual) {
+        refreshBtn.textContent = "Synced";
+        setTimeout(() => {
+          refreshBtn.textContent = "Sync";
+        }, 1200);
+      }
+    } catch (err) {
+      syncStatus.textContent = `Sync error: ${err.message}`;
+      if (manual) {
+        refreshBtn.textContent = "Sync";
+      }
+    } finally {
+      if (manual) {
+        refreshBtn.disabled = false;
+      }
+    }
+  }
+
+  refreshBtn.addEventListener("click", () => syncProducts({ manual: true }));
+  autoAdvanceToggle.addEventListener("change", () => syncProducts());
+  window.addEventListener("focus", () => syncProducts());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") syncProducts();
+  });
+
+  syncProducts();
+  setInterval(() => syncProducts(), 1500);
+</script>
+{% endblock %}

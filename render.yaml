@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: artisanproof
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python seed.py && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: MASTER_KEY
+        generateValue: true
+      - key: JUMP_THRESHOLD
+        value: "5"

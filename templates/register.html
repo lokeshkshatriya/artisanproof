@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Register Product — ArtisanProof{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+  <span class="eyebrow">Artisan Onboarding</span>
+  <h1>Register an Artisan Product</h1>
+  <p class="subtitle">Create a verifiable product passport and provision a new virtual cryptographic tag.</p>
+
+  <section class="card">
+    <form id="register-form">
+      <div class="form-group">
+        <label for="name">Product Name</label>
+        <input id="name" name="name" type="text" required placeholder="e.g. Handwoven Assam Gamucha">
+      </div>
+      <div class="form-group">
+        <label for="artisan">Artisan / Guild</label>
+        <input id="artisan" name="artisan" type="text" required placeholder="e.g. Meera Devi">
+      </div>
+      <div class="form-group">
+        <label for="craft">Craft Tradition</label>
+        <input id="craft" name="craft" type="text" required placeholder="e.g. Handloom Cotton Weaving">
+      </div>
+      <div class="form-group">
+        <label for="story">Craft Story &amp; Origin</label>
+        <textarea id="story" name="story" required placeholder="Share materials, technique, and place of origin..."></textarea>
+      </div>
+      <div class="form-group">
+        <label for="photo">Product Photo (optional, JPG / PNG / WebP)</label>
+        <div class="upload-drop">
+          <input id="photo" name="photo" type="file" accept="image/*">
+          <div id="photo-preview" class="upload-preview">
+            <img id="preview-img" src="" alt="Selected product preview">
+            <div style="flex: 1; min-width: 0;">
+              <div id="preview-name" style="font-weight: 600; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
+              <div id="preview-size" style="font-size: 0.78rem; color: var(--text-muted);"></div>
+            </div>
+            <button type="button" id="clear-photo-btn" class="btn btn-secondary btn-sm">Remove</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="submit-btn" type="submit" class="btn btn-primary" style="width: 100%;">
+        Register &amp; Provision Tag
+      </button>
+    </form>
+    <p id="form-error" style="color: var(--red-text); font-weight: 600; margin: 0.85rem 0 0; display: none;"></p>
+  </section>
+
+  <section id="created-card" class="card" style="display: none; border-color: var(--green-border); background: linear-gradient(180deg, #f3fcf8, var(--surface));">
+    <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.75rem;">
+      <span class="badge badge-green">Tag Provisioned</span>
+      <span style="font-size: 0.84rem; color: var(--green-text); font-weight: 600;">Ready for simulation</span>
+    </div>
+    <h2 id="created-name" style="margin-bottom: 0.25rem;"></h2>
+    <p id="created-meta" class="subtitle" style="margin-bottom: 0.85rem;"></p>
+
+    <div class="counter-pills">
+      <span class="counter-pill">Tag ID: <strong id="created-tag-id" class="mono"></strong></span>
+      <span class="counter-pill">Chip UID: <strong id="created-uid" class="mono"></strong></span>
+      <span class="counter-pill">Initial Counter: <strong id="created-counter" class="mono">0</strong></span>
+    </div>
+
+    <div class="btn-row" style="margin-top: 1rem;">
+      <a href="/sim" class="btn btn-primary">Open in Tag Simulator</a>
+      <button type="button" id="register-another" class="btn btn-secondary">Register Another</button>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const form = document.getElementById("register-form");
+  const submitBtn = document.getElementById("submit-btn");
+  const errEl = document.getElementById("form-error");
+  const createdCard = document.getElementById("created-card");
+  const photoInput = document.getElementById("photo");
+  const photoPreview = document.getElementById("photo-preview");
+  const previewImg = document.getElementById("preview-img");
+  const previewName = document.getElementById("preview-name");
+  const previewSize = document.getElementById("preview-size");
+  const clearPhotoBtn = document.getElementById("clear-photo-btn");
+
+  let objectUrl = null;
+
+  function resetPhotoPreview() {
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+    }
+    photoInput.value = "";
+    photoPreview.style.display = "none";
+    previewImg.src = "";
+  }
+
+  photoInput.addEventListener("change", () => {
+    const file = photoInput.files && photoInput.files[0];
+    if (!file) {
+      resetPhotoPreview();
+      return;
+    }
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    previewImg.src = objectUrl;
+    previewName.textContent = file.name;
+    previewSize.textContent = `${Math.max(1, Math.round(file.size / 1024))} KB`;
+    photoPreview.style.display = "flex";
+  });
+
+  clearPhotoBtn.addEventListener("click", resetPhotoPreview);
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errEl.style.display = "none";
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Provisioning virtual tag...";
+
+    try {
+      const formData = new FormData(form);
+      if (!photoInput.files || photoInput.files.length === 0) {
+        formData.delete("photo");
+      }
+
+      const resp = await fetch("/api/products", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || "Registration failed.");
+      }
+
+      document.getElementById("created-name").textContent = data.name;
+      document.getElementById("created-meta").textContent = `${data.craft} — by ${data.artisan}`;
+      document.getElementById("created-tag-id").textContent = data.tag_id;
+      document.getElementById("created-uid").textContent = data.uid;
+      document.getElementById("created-counter").textContent = data.sim_counter;
+      createdCard.style.display = "block";
+      form.reset();
+      resetPhotoPreview();
+      createdCard.scrollIntoView({ behavior: "smooth" });
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.style.display = "block";
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Register & Provision Tag";
+    }
+  });
+
+  document.getElementById("register-another").addEventListener("click", () => {
+    createdCard.style.display = "none";
+    document.getElementById("name").focus();
+  });
+</script>
+{% endblock %}

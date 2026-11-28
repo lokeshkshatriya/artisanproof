@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% block title %}How it works — ArtisanProof{% endblock %}
+
+{% block content %}
+<section class="hiw-section">
+  <h1>How ArtisanProof works</h1>
+  <p class="subtitle" style="max-width: 56ch;">
+    A tag on a handmade product proves it’s real. Every tap makes a new code, and only our server can check it.
+  </p>
+</section>
+
+<section class="hiw-section" aria-labelledby="tag-h">
+  <h2 id="tag-h">The tag inside the product</h2>
+  <p class="subtitle">A small NFC chip is the heart of it. Here is why its codes can’t be copied.</p>
+
+  <div class="grid grid-3">
+    <div class="card" style="margin-bottom: 0;">
+      <h3>A secret key, locked inside</h3>
+      <p class="subtitle" style="margin-bottom: 0; font-size: 0.94rem;">
+        Each chip holds a secret key that can’t be read out. Our server holds the matching key.
+      </p>
+    </div>
+    <div class="card" style="margin-bottom: 0;">
+      <h3>A new code every tap</h3>
+      <p class="subtitle" style="margin-bottom: 0; font-size: 0.94rem;">
+        On each tap the chip adds 1 to its counter and signs the count with its key. The result is a fresh code.
+      </p>
+    </div>
+    <div class="card" style="margin-bottom: 0;">
+      <h3>Copies go stale</h3>
+      <p class="subtitle" style="margin-bottom: 0; font-size: 0.94rem;">
+        Without the key, nobody can sign a new count. A copied code repeats an old counter, so the server rejects it.
+      </p>
+    </div>
+  </div>
+
+  <div class="hiw-tap-list" role="group" aria-label="Example codes from one tag">
+    <div class="hiw-tap-row"><b>Tap 1</b><code>counter=41 &nbsp; signature=9f3a61c0b2d4e87a</code></div>
+    <div class="hiw-tap-row"><b>Tap 2</b><code>counter=42 &nbsp; signature=c47e0d92a1583fb6</code></div>
+    <div class="hiw-tap-row"><b>Tap 3</b><code>counter=43 &nbsp; signature=2b8d5e71f0c9a346</code></div>
+    <p class="hiw-note">Same tag, a different code every time.</p>
+  </div>
+</section>
+
+<section class="hiw-section" aria-labelledby="tamper-h">
+  <h2 id="tamper-h">How we make it tamper-proof</h2>
+  <p class="subtitle">Copying the code is hard. Moving the tag onto a fake product must be hard too.</p>
+
+  <div class="grid grid-2">
+    <div class="card" style="margin-bottom: 0;">
+      <h3>A tag that breaks when removed</h3>
+      <p class="subtitle" style="margin-bottom: 0; font-size: 0.94rem;">
+        The tag sits on a fragile layer with strong glue. Peel it off and the antenna tears, so the chip stops working.
+      </p>
+    </div>
+    <div class="card" style="margin-bottom: 0;">
+      <h3>A server that keeps watch</h3>
+      <p class="subtitle" style="margin-bottom: 0; font-size: 0.94rem;">
+        Reused codes, wrong signatures and skipped counters are flagged and saved in the scan log.
+      </p>
+    </div>
+  </div>
+  <p class="hiw-note">
+    The tear-away layer is part of the real tag design. This demo simulates the tag. No tag is unbreakable. The goal is to make faking cost more than it earns.
+  </p>
+</section>
+
+<section class="hiw-section" aria-labelledby="steps-h">
+  <h2 id="steps-h">Four steps</h2>
+  <p class="subtitle">From the artisan’s workshop to the buyer’s phone.</p>
+  <ol class="hiw-steps">
+    <li class="hiw-step">
+      <h3>Register</h3>
+      <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+        The artisan adds the product. We give its tag a secret key that never leaves our server.
+      </p>
+    </li>
+    <li class="hiw-step">
+      <h3>Tap</h3>
+      <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+        Each tap makes a code: a counter plus a signature. The counter goes up every time.
+      </p>
+    </li>
+    <li class="hiw-step">
+      <h3>Send</h3>
+      <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+        The buyer’s phone sends the code to our server. No app needed.
+      </p>
+    </li>
+    <li class="hiw-step">
+      <h3>Check</h3>
+      <p style="margin: 0; color: var(--text-muted); font-size: 0.94rem;">
+        The server checks the signature and the counter, then shows the result and the product story.
+      </p>
+    </li>
+  </ol>
+</section>
+
+<section class="hiw-section" aria-labelledby="try-h">
+  <h2 id="try-h">Try it</h2>
+  <p class="subtitle">A small demo of the idea. Press the buttons in order.</p>
+
+  <div class="hiw-demo">
+    <div>
+      <h3>You are the buyer</h3>
+      <p class="subtitle" style="margin-bottom: 1rem;">Tap the tag, then try to cheat.</p>
+      <div style="display: flex; flex-direction: column; gap: 0.65rem; align-items: flex-start;">
+        <button type="button" class="btn btn-primary" id="hiw-tap">1. Tap the tag</button>
+        <button type="button" class="btn btn-danger-outline" id="hiw-again" disabled>2. Copy and reuse the code</button>
+        <button type="button" class="btn btn-danger-outline" id="hiw-edit" disabled>3. Change one letter</button>
+      </div>
+    </div>
+
+    <div class="hiw-screen">
+      <p style="margin: 0; font-size: 0.84rem; color: var(--text-muted); font-weight: 600;">Code sent to the server</p>
+      <div class="hiw-code" id="hiw-code" aria-live="polite">Nothing yet. Tap the tag.</div>
+      <p style="margin: 0; font-size: 0.84rem; color: var(--text-muted); font-weight: 600;">Server says</p>
+      <div class="hiw-result idle" id="hiw-result" role="status" aria-live="polite">Waiting for a code</div>
+    </div>
+  </div>
+  <p class="hiw-note">This is an illustration with made-up signatures. The real check runs on the server in the Simulator.</p>
+</section>
+
+<section class="hiw-section" aria-labelledby="out-h">
+  <h2 id="out-h">What you will see</h2>
+  <p class="subtitle">Three outcomes, each easy to read.</p>
+  <div class="grid grid-3">
+    <div class="hiw-out ok">
+      <h3 style="margin-bottom: 0.35rem;">Genuine</h3>
+      <p>The signature is right and the counter is new.</p>
+      <p class="what">The product is real.</p>
+    </div>
+    <div class="hiw-out warn">
+      <h3 style="margin-bottom: 0.35rem;">Genuine, with a warning</h3>
+      <p>The code is valid, but the counter skipped ahead.</p>
+      <p class="what">Someone may have read the tag before.</p>
+    </div>
+    <div class="hiw-out bad">
+      <h3 style="margin-bottom: 0.35rem;">Replay or invalid</h3>
+      <p>A reused counter is a replay. A wrong signature is invalid.</p>
+      <p class="what">Treat the product as a copy.</p>
+    </div>
+  </div>
+</section>
+
+<section class="hiw-section" aria-labelledby="dbl-h">
+  <div class="hiw-double">
+    <h2 id="dbl-h">Why we read twice</h2>
+    <p>
+      The phone reads the tag two times. Both codes must be valid, and the second counter must be higher.
+      A copied tag repeats its code, so it fails on the very first scan.
+    </p>
+  </div>
+</section>
+
+<section class="hiw-section" aria-labelledby="real-h">
+  <h2 id="real-h">What is real in this demo</h2>
+  <p class="subtitle">We are open about what is simulated.</p>
+  <div class="grid grid-2">
+    <div class="card" style="margin-bottom: 0; border-top: 4px solid var(--green-border);">
+      <h3>Real</h3>
+      <ul style="margin: 0.4rem 0 0; padding-left: 1.25rem; color: var(--text-muted);">
+        <li>Signature checks on the server</li>
+        <li>Counter and replay detection</li>
+        <li>Product passport and scan log</li>
+      </ul>
+    </div>
+    <div class="card" style="margin-bottom: 0; border-top: 4px solid var(--amber-border);">
+      <h3>Simulated</h3>
+      <ul style="margin: 0.4rem 0 0; padding-left: 1.25rem; color: var(--text-muted);">
+        <li>The physical tap: a QR code stands in for the tag</li>
+        <li>Planned for production: an NFC chip that makes the same kind of code on every tap</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="btn-row">
+  <a class="btn btn-primary" href="/sim">Open the simulator</a>
+  <a class="btn btn-secondary" href="/register">Register a product</a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  let lastSeen = 41;
+  let currentCode = null;
+
+  const codeEl = document.getElementById("hiw-code");
+  const resEl = document.getElementById("hiw-result");
+  const tapBtn = document.getElementById("hiw-tap");
+  const againBtn = document.getElementById("hiw-again");
+  const editBtn = document.getElementById("hiw-edit");
+
+  function hex(n) {
+    let s = "";
+    while (s.length < n) {
+      s += Math.floor(Math.random() * 16).toString(16);
+    }
+    return s;
+  }
+
+  function show(kind, title, detail) {
+    resEl.className = "hiw-result " + kind;
+    resEl.innerHTML = "";
+    const strong = document.createTextNode(title);
+    const small = document.createElement("small");
+    small.textContent = detail;
+    resEl.appendChild(strong);
+    resEl.appendChild(small);
+  }
+
+  function render(code) {
+    codeEl.textContent = "counter=" + code.counter + "  signature=" + code.sig;
+  }
+
+  tapBtn.addEventListener("click", function () {
+    lastSeen += 1;
+    currentCode = { counter: lastSeen, sig: hex(16) };
+    render(currentCode);
+    show("ok", "Genuine", "Signature matches and counter " + currentCode.counter + " is new.");
+    againBtn.disabled = false;
+    editBtn.disabled = false;
+  });
+
+  againBtn.addEventListener("click", function () {
+    if (!currentCode) return;
+    render(currentCode);
+    show("bad", "Replay", "Counter " + currentCode.counter + " was already used. This looks like a copy.");
+  });
+
+  editBtn.addEventListener("click", function () {
+    if (!currentCode) return;
+    const chars = currentCode.sig.split("");
+    const i = Math.floor(Math.random() * chars.length);
+    chars[i] = chars[i] === "a" ? "b" : "a";
+    const tampered = { counter: currentCode.counter + 1, sig: chars.join("") };
+    render(tampered);
+    show("bad", "Invalid", "The signature does not match. The code was changed.");
+  });
+})();
+</script>
+{% endblock %}

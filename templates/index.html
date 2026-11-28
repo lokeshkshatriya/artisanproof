@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}ArtisanProof — Honest Hardwork, Authenticated{% endblock %}
+
+{% block content %}
+<section class="cozy-hero" aria-label="ArtisanProof showcase">
+  <div class="cozy-stage">
+    <div class="cozy-top-row">
+      <!-- Left Floating Link: Try the Demo (replaces Cozy Cat House link) -->
+      <a href="/sim" class="cozy-side-link">
+        <div class="cozy-side-thumb-wrap">
+          <img class="cozy-side-thumb cozy-side-thumb-contain" src="/static/images/qr.png" alt="Simulated NFC QR code">
+          <span class="cozy-circle-cta" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+          </span>
+        </div>
+        <span class="cozy-side-title">NFC Tag Simulator</span>
+        <span class="cozy-side-strong">Try the Demo</span>
+      </a>
+
+      <!-- Center Headline (replaces Everything Your Pets Love) -->
+      <h1 class="cozy-headline">
+        Honest Hardwork,<br>
+        Authenticated
+      </h1>
+
+      <!-- Right Floating Link: Register Button (replaces Watch Product Reviews) -->
+      <a href="/register" class="cozy-side-link">
+        <div class="cozy-side-thumb-wrap">
+          <img class="cozy-side-thumb cozy-side-thumb-contain" src="/static/images/tick.webp" alt="Verified craft registration badge">
+          <span class="cozy-circle-cta center-bottom" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </span>
+        </div>
+        <span class="cozy-side-title" style="margin-top: 0.4rem;">Mint a Craft Passport</span>
+        <span class="cozy-side-strong">Register Product</span>
+      </a>
+    </div>
+
+    <!-- 3 Craft Photos (img1, ing2, img3) Above the 3 How-It-Works Blocks -->
+    <div class="cozy-trio-portraits">
+      <div class="cozy-portrait">
+        <img src="/static/images/img1.jpg" alt="Hand-painted wooden elephant craft">
+      </div>
+      <div class="cozy-portrait cozy-portrait-center">
+        <img src="/static/images/ing2.jpg" alt="Artisan hands weaving on a traditional handloom">
+      </div>
+      <div class="cozy-portrait">
+        <img src="/static/images/img3.jpg" alt="Artisan handcrafting patterned pottery">
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom 3 Rectangular Sections: How It Works -->
+  <div class="cozy-how-band" aria-label="How ArtisanProof works">
+    <div class="cozy-block cozy-block-soft">
+      <span class="cozy-step-num">01 &middot; Register</span>
+      <h3>Mint a Craft Passport</h3>
+      <p style="margin: 0; font-size: 0.9rem; max-width: 28ch;">
+        Artisans add a product story and photo; the server derives a unique per-tag HMAC key.
+      </p>
+    </div>
+
+    <div class="cozy-block cozy-block-deep">
+      <span class="cozy-step-num">02 &middot; Tap Tag</span>
+      <h3>Rolling Counter + HMAC</h3>
+      <p style="margin: 0; font-size: 0.9rem; max-width: 28ch;">
+        Every tap increments a monotonic counter and signs a fresh verification QR URL.
+      </p>
+      <a href="/how-it-works" class="cozy-pill-cta">
+        <span>How It Works</span>
+        <span class="cozy-pill-arrow" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </span>
+      </a>
+    </div>
+
+    <div class="cozy-block cozy-block-soft">
+      <span class="cozy-step-num">03 &middot; Verify</span>
+      <h3>Stop Clones &amp; Replays</h3>
+      <p style="margin: 0; font-size: 0.9rem; max-width: 28ch;">
+        Scanning opens <span class="mono">/v</span>, checks the signature in constant time, and rejects reused codes.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- Live Sample Verification + Attacks We Stop -->
+<div class="container" style="padding-top: 0;">
+  <section class="grid grid-2" style="align-items: stretch; margin-bottom: 1.5rem;">
+    <aside class="sample-verify-card" aria-label="Live sample verification card">
+      <div class="sample-verify-top">
+        <div style="width: 44px; height: 44px; border-radius: 999px; background: #10b981; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <div>
+          <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--green-text);">Live Sample Result</div>
+          <div class="font-display" style="font-size: 1.35rem; font-weight: 700; color: var(--green-text); line-height: 1.15;">GENUINE</div>
+        </div>
+        <span class="badge badge-green mono" id="sample-counter-badge" style="margin-left: auto;">c=1</span>
+      </div>
+      <div class="sample-verify-body">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.45rem;">
+          <span class="badge badge-indigo">Product Passport</span>
+          <span class="mono" id="sample-tag-id" style="color: var(--text-muted);">tag_gamucha_01</span>
+        </div>
+        <h3 id="sample-name" style="margin-bottom: 0.2rem;">Assam Handloom Gamucha</h3>
+        <p id="sample-meta" style="margin: 0 0 0.65rem; font-size: 0.88rem; color: var(--text-muted);">
+          Handloom Cotton Weaving &middot; by Meera Devi
+        </p>
+        <p style="margin: 0; font-size: 0.86rem; color: var(--green-text); background: var(--green-bg); border-radius: 10px; padding: 0.55rem 0.75rem;">
+          Fresh cryptographic counter verified with server HMAC key.
+        </p>
+      </div>
+    </aside>
+
+    <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column; justify-content: space-between;">
+      <div>
+        <span class="badge badge-terracotta">Attacks We Stop</span>
+        <h2 style="margin-top: 0.65rem;">Built against counterfeits</h2>
+        <ul style="margin: 0.5rem 0 1rem; padding-left: 1.15rem; font-size: 0.9rem; color: var(--text-muted);">
+          <li><strong>Clone:</strong> Per-tag keys never leave the server (<span class="mono">MASTER_KEY</span>).</li>
+          <li><strong>Tamper:</strong> Edited URLs fail <span class="mono">hmac.compare_digest</span>.</li>
+          <li><strong>Replay:</strong> Reused QR codes fail <span class="mono">c &le; last_verified_counter</span>.</li>
+        </ul>
+      </div>
+      <div class="btn-row">
+        <a class="btn btn-primary" href="/sim">Try Simulator</a>
+        <a class="btn btn-secondary" href="/log">View Scan Log</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  fetch("/api/products", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : []))
+    .then((products) => {
+      if (!products.length) return;
+      const p = products[0];
+      document.getElementById("sample-name").textContent = p.name;
+      document.getElementById("sample-meta").textContent = `${p.craft} · by ${p.artisan}`;
+      document.getElementById("sample-tag-id").textContent = p.tag_id;
+      document.getElementById("sample-counter-badge").textContent = `c=${Math.max(1, p.last_verified_counter || p.sim_counter || 1)}`;
+    })
+    .catch(() => {});
+</script>
+{% endblock %}

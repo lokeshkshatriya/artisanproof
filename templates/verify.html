@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Verify Product — ArtisanProof{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+  <div id="result-area">
+    <div class="card empty-state">
+      <div class="spinner"></div>
+      <p class="subtitle" style="margin: 0;">Verifying cryptographic tag signature...</p>
+    </div>
+  </div>
+
+  <div id="passport-area" style="display: none;"></div>
+  <div id="history-area" style="display: none;"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str ?? "";
+    return div.innerHTML;
+  }
+
+  function formatTime(iso) {
+    try {
+      return new Date(iso).toLocaleString();
+    } catch {
+      return iso;
+    }
+  }
+
+  function resultBadge(result, flag) {
+    if (result === "GENUINE" && flag) {
+      return `<span class="badge badge-amber">GENUINE &middot; ${escapeHtml(flag)}</span>`;
+    }
+    if (result === "GENUINE") {
+      return `<span class="badge badge-green">GENUINE</span>`;
+    }
+    if (result === "REPLAY") {
+      return `<span class="badge badge-red">REPLAY</span>`;
+    }
+    return `<span class="badge badge-dark-red">INVALID</span>`;
+  }
+
+  function getBannerConfig(data) {
+    if (data.result === "GENUINE" && data.flag) {
+      return {
+        cls: "genuine-warn",
+        headline: "GENUINE",
+        summary: "Authentic craft verified, though skipped tap numbers suggest another reader touched this tag.",
+        badge: `<div style="margin: 0.35rem 0 0.55rem;"><span class="badge badge-amber">Warning: ${escapeHtml(data.flag)}</span></div>`,
+        icon: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`,
+      };
+    }
+    if (data.result === "GENUINE") {
+      return {
+        cls: "genuine",
+        headline: "GENUINE",
+        summary: "Verified authentic artisan piece with a fresh, never-used cryptographic counter.",
+        badge: "",
+        icon: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
+      };
+    }
+    if (data.result === "REPLAY") {
+      return {
+        cls: "replay",
+        headline: "REPLAY",
+        summary: "This scan link was already used before—do not trust a reused QR or cloned tag.",
+        badge: "",
+        icon: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>`,
+      };
+    }
+    return {
+      cls: "invalid",
+      headline: "INVALID",
+      summary: "Signature check failed or tag is unknown—this code is forged or altered.",
+      badge: "",
+      icon: `<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m14.5 9.5-5 5"/><path d="m9.5 9.5 5 5"/></svg>`,
+    };
+  }
+
+  async function runVerification() {
+    const params = new URLSearchParams(window.location.search);
+    const t = params.get("t") ?? "";
+    const c = params.get("c") ?? "";
+    const s = params.get("s") ?? "";
+
+    const apiUrl = `/api/verify?t=${encodeURIComponent(t)}&c=${encodeURIComponent(c)}&s=${encodeURIComponent(s)}`;
+    const resp = await fetch(apiUrl, { cache: "no-store" });
+    const data = await resp.json();
+
+    const resultArea = document.getElementById("result-area");
+    const cfg = getBannerConfig(data);
+
+    const counterInfo = data.counter !== null && data.counter !== undefined
+      ? `<div class="mono" style="margin-top: 0.7rem; font-size: 0.82rem; opacity: 0.85;">Tag: ${escapeHtml(t || "—")} &middot; Counter: ${escapeHtml(String(data.counter))}</div>`
+      : "";
+
+    resultArea.innerHTML = `
+      <section class="verify-banner ${cfg.cls}">
+        <div class="verify-icon-ring">${cfg.icon}</div>
+        <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; opacity: 0.85;">
+          Authenticity Check
+        </div>
+        <div class="result-status">${escapeHtml(cfg.headline)}</div>
+        ${cfg.badge}
+        <p class="result-reason">${escapeHtml(cfg.summary)}</p>
+        ${counterInfo}
+      </section>
+    `;
+
+    if (data.product) {
+      const p = data.product;
+      const photoHtml = p.photo_path
+        ? `<img class="passport-photo" src="${escapeHtml(p.photo_path)}" alt="${escapeHtml(p.name)}">`
+        : `<div class="passport-placeholder">
+             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+             <strong>${escapeHtml(p.craft)}</strong>
+             <span>Craft Passport</span>
+           </div>`;
+
+      const passportArea = document.getElementById("passport-area");
+      passportArea.style.display = "block";
+      passportArea.innerHTML = `
+        <section class="card">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem;">
+            <span class="badge badge-indigo">Product Passport</span>
+            <span class="mono" style="color: var(--text-muted);">${escapeHtml(p.tag_id)}</span>
+          </div>
+          <div class="passport">
+            ${photoHtml}
+            <div>
+              <h2 style="font-size: 1.4rem;">${escapeHtml(p.name)}</h2>
+              <div class="meta-row">
+                <span><strong>Artisan:</strong> ${escapeHtml(p.artisan)}</span>
+                <span><strong>Craft:</strong> ${escapeHtml(p.craft)}</span>
+              </div>
+              <p style="margin: 0.65rem 0 0; color: var(--text);">${escapeHtml(p.story)}</p>
+            </div>
+          </div>
+        </section>
+      `;
+
+      try {
+        const scansResp = await fetch(`/api/products/${encodeURIComponent(p.id)}/scans`, { cache: "no-store" });
+        if (scansResp.ok) {
+          const scans = await scansResp.json();
+          const historyArea = document.getElementById("history-area");
+          historyArea.style.display = "block";
+          const items = scans.length
+            ? scans.map((scan) => `
+                <li>
+                  <div style="display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap;">
+                    ${resultBadge(scan.result, scan.flag)}
+                    <span class="mono" style="color: var(--text-muted);">c=${scan.counter ?? "—"}</span>
+                  </div>
+                  <span style="color: var(--text-muted); font-size: 0.82rem;">${escapeHtml(formatTime(scan.ts))}</span>
+                </li>
+              `).join("")
+            : `<li class="empty-state" style="padding: 1rem 0;">No previous scans recorded for this craft.</li>`;
+
+          historyArea.innerHTML = `
+            <section class="card">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                <h2 style="margin: 0;">Scan Timeline</h2>
+                <span class="badge badge-neutral">${scans.length} scan${scans.length === 1 ? "" : "s"}</span>
+              </div>
+              <ul class="timeline">${items}</ul>
+            </section>
+          `;
+        }
+      } catch (_) {}
+    }
+  }
+
+  runVerification().catch((err) => {
+    document.getElementById("result-area").innerHTML = `
+      <section class="verify-banner invalid">
+        <div class="result-status">ERROR</div>
+        <p class="result-reason">${escapeHtml(err.message)}</p>
+      </section>
+    `;
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,1 @@
+"""ArtisanProof application package."""
